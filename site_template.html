@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设备状态监测立牌　启航黑客松2026 赛道二</title>
+<style>
+ body { margin:0; padding:32px 20px; background:#f4f5f7; color:#1c2128;
+        font-family:"Microsoft YaHei","PingFang SC",sans-serif; line-height:1.75; }
+ .wrap { max-width:1000px; margin:0 auto; }
+ h1 { font-size:24px; margin:0 0 6px; }
+ h2 { font-size:17px; margin:34px 0 12px; }
+ .sub { color:#6b7480; font-size:13px; margin-bottom:24px; }
+ .card { background:#fff; border-radius:10px; padding:18px 22px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+ .grid { display:flex; gap:12px; flex-wrap:wrap; margin:16px 0; }
+ .k { background:#fff; border-radius:10px; padding:14px 18px; flex:1; min-width:140px;
+      box-shadow:0 1px 3px rgba(0,0,0,.08); }
+ .k .l { font-size:12px; color:#6b7480; }
+ .k .v { font-size:26px; font-weight:600; }
+ .k .v small { font-size:14px; color:#6b7480; font-weight:400; }
+ table { width:100%; border-collapse:collapse; font-size:13px; background:#fff;
+         border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+ th,td { padding:10px 12px; text-align:left; border-bottom:1px solid #eef0f3; }
+ th { background:#fafbfc; color:#6b7480; font-weight:600; }
+ tr:last-child td { border-bottom:none; }
+ .ai { white-space:pre-wrap; }
+ .warn { border-left:4px solid #e67e22; background:#fff8f0; padding:12px 16px; border-radius:6px; }
+ ul { padding-left:22px; }
+ li { margin:6px 0; }
+ .chartbox { background:#fff; border-radius:10px; padding:16px 18px 10px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+ .bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+ .bar button { border:1px solid #d5dae1; background:#fff; color:#1c2128; border-radius:20px;
+               padding:5px 14px; font-size:13px; cursor:pointer; font-family:inherit; }
+ .bar button.on { background:#2f6fd0; border-color:#2f6fd0; color:#fff; }
+ .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#6b7480; margin-left:auto; }
+ .dot { width:8px; height:8px; border-radius:50%; background:#2f6fd0; animation:bl 1.2s infinite; }
+ @keyframes bl { 0%,100%{opacity:1} 50%{opacity:.2} }
+ #big { font-size:34px; font-weight:600; }
+ #bigv { font-size:15px; color:#6b7480; }
+ canvas { width:100%; display:block; }
+ #ct { height:230px; }
+ #ch { height:120px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>设备状态监测立牌</h1>
+<div class="sub">启航黑客松2026 赛道二　ESP32-S3 ＋ DHT11 ＋ 运行时大模型判断　|　本页数据截至 @@UNTIL@@</div>
+
+<div class="card">
+一块放在桌面上的小立牌，把温湿度传感器摆在设备散热路径旁边，持续记录这台设备往外散的热，
+再让大模型读这段曲线，输出设备当前状态、判断依据和一句可执行建议。
+监测对象是设备本身而不是操作系统，所以充电器、路由器这类没有软件接口的设备同样能测。
+</div>
+
+<div class="grid">
+ <div class="k"><div class="l">连续记录</div><div class="v">@@N@@ <small>条</small></div></div>
+ <div class="k"><div class="l">采样间隔</div><div class="v">10 <small>秒</small></div></div>
+ <div class="k"><div class="l">监测跨度</div><div class="v">@@SPAN@@ <small>小时</small></div></div>
+ <div class="k"><div class="l">空闲基线</div><div class="v">25.0 <small>℃</small></div></div>
+ <div class="k"><div class="l">高温红线</div><div class="v">40.0 <small>℃</small></div></div>
+</div>
+
+<h2>整段记录回放</h2>
+<div class="chartbox">
+  <div class="bar">
+    <button data-w="3600">近 1 小时</button>
+    <button data-w="21600" class="on">近 6 小时</button>
+    <button data-w="86400">近 24 小时</button>
+    <button data-w="0">全程</button>
+    <button id="pp">暂停</button>
+    <span class="live"><span class="dot"></span><span id="speed">60× 回放</span></span>
+  </div>
+  <div><span id="big">—</span> <span id="bigv">—</span></div>
+  <canvas id="ct" height="230"></canvas>
+  <canvas id="ch" height="120"></canvas>
+  <div class="sub" style="margin:8px 0 0" id="cap">—</div>
+</div>
+<div class="warn" style="margin-top:12px">
+曲线在缺口处会断开：这些是记录进程被终止或手机热点断开造成的，板子自己的闪存日志仍然连续，恢复后已回补。
+本页是发布快照，回放按 60 倍速重放整段记录；作品运行时电脑侧每 30 秒取一次新数据，展示页每 10 秒刷新一次。
+</div>
+
+<h2>分段记录，每段都有自己的空闲基线</h2>
+<table>
+<tr><th>段落</th><th>时间</th><th>时长</th><th>条数</th><th>温度范围</th><th>相对基线峰值温升</th></tr>
+@@SEGROWS@@
+</table>
+<div class="sub" style="margin-top:10px">各段的绝对值不能直接比较，位置不同、散热环境不同；判断一律用“减去本段空闲基线之后的温升”。</div>
+
+<h2>AI 在运行时给出的整段结论（原文未改）</h2>
+<div class="card ai">@@AI@@</div>
+
+<h2>判据在代码里算，不让模型随口说</h2>
+<ul>
+<li>读数 0℃/0%，或温湿度同时 15 分钟纹丝不动，判传感器异常。只有温度不动不算故障：DHT11 温度分辨率是 1℃，机器真稳定时本来就会连续几十个采样同值。</li>
+<li>最近 10 分钟最低读数不低于 40℃，直接判散热异常，这一条不看温升。加它是因为机器如果连续几小时一直热着，基线会被自己抬高，只看温升会把异常判成平静。</li>
+<li>其余按温升分档：大于 3℃ 且不回落为散热异常，大于 3℃ 为负载偏高，1 到 3℃ 为正常负载，小于 1℃ 为空闲平静。</li>
+<li>空闲基线由人工标定并锁定，零点固定之后绝对温度与温升等价，两者都可以直接判断。</li>
+</ul>
+
+<h2>能力边界，我们主动说明</h2>
+<ul>
+<li>DHT11 精度约 ±2℃，它测的是设备周围空气的温湿度，不是芯片温度，也不是设备表面温度，因此不能替代读硬件寄存器的那类监控软件。本作品监测的是设备的散热表现与长期趋势。</li>
+<li>湿度这一路量程下限是 20%RH，室内干燥时段读数会低于下限，因此湿度只看趋势，不报绝对值的精确含义。</li>
+<li>传感器要摆在散热路径旁、离机身 1 至 2 厘米且不移动；每移动一次曲线就会多一个台阶。</li>
+</ul>
+
+<h2>数据链路</h2>
+<ul>
+<li>板子跑 MicroPython，每 10 秒采样一次，同时写板载闪存日志并经手机热点以 80 端口供电脑拉取。</li>
+<li>校园网与手机热点实测均屏蔽 NTP，板子取不到真实时间，因此由电脑在每次拉数时把 unix 时间戳带给板子换算绝对时间。</li>
+<li>板子每次开机把闪存里的 boot 计数器加一，全局序号等于 boot×10000 加本次序号，断电重启也不会与旧数据撞号。</li>
+<li>数据双份存储，电脑一份、板子一份；进程侧另有守护脚本每 60 秒检查并重新拉起。</li>
+<li>模型接口：@@MODEL@@，调用在运行时真实发生，输入是本机采集到的数据，不是预先写好的文案。</li>
+</ul>
+
+<div class="sub" style="margin-top:28px">数据截至 @@UNTIL@@，之后新增的记录不在本页。</div>
+</div>
+
+<script>
+const DATA = @@DATA@@;
+const BASE = 25.0, HOT = 40.0;
+let win = 21600, end = DATA.length - 1, playing = true, timer = null;
+
+const cT = document.getElementById('ct'), cH = document.getElementById('ch');
+
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function hhmm(t) { const d = new Date(t * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function mdhm(t) { const d = new Date(t * 1000); return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hhmm(t); }
+
+function bounds() {
+  const t1 = DATA[end][0];
+  const t0 = win ? Math.max(DATA[0][0], t1 - win) : DATA[0][0];
+  let i0 = end;
+  while (i0 > 0 && DATA[i0 - 1][0] >= t0) i0--;
+  return [t0, t1, i0];
+}
+
+function line(cv, idx, color, unit, t0, t1, i0) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+  const seg = DATA.slice(i0, end + 1);
+  if (seg.length < 2) return;
+  const vals = seg.map(x => x[idx]);
+  let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  if (idx === 1) { lo = Math.min(lo, BASE); hi = Math.max(hi, BASE + 0.001); if (hi > 38) hi = Math.max(hi, HOT); }
+  if (hi - lo < 4) { const p = Math.ceil((4 - (hi - lo)) / 2); lo -= p; hi += p; }
+  const range = hi - lo;
+  const step = range <= 4 ? 1 : range <= 8 ? 2 : Math.ceil(range / 4);
+  const padL = 44, padR = 12, padT = 12, padB = 22;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  const X = t => padL + (t1 === t0 ? pw : ((t - t0) / (t1 - t0)) * pw);
+  const Y = v => padT + ph - ((v - lo) / range) * ph;
+
+  g.strokeStyle = '#e3e6ea'; g.lineWidth = 1;
+  g.fillStyle = '#6b7480'; g.font = '11px sans-serif'; g.textAlign = 'right';
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 0.001; v += step) {
+    const y = Y(v);
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+    g.fillText(v + unit, padL - 6, y + 4);
+  }
+
+  // 缺口画成灰色底带
+  for (let i = 1; i < seg.length; i++) {
+    if (seg[i][0] - seg[i - 1][0] > 180) {
+      g.fillStyle = 'rgba(230,126,34,.13)';
+      g.fillRect(X(seg[i - 1][0]), padT, Math.max(3, X(seg[i][0]) - X(seg[i - 1][0])), ph);
+    }
+  }
+
+  if (idx === 1) {
+    g.setLineDash([5, 4]); g.strokeStyle = '#9aa4b0';
+    g.beginPath(); g.moveTo(padL, Y(BASE)); g.lineTo(w - padR, Y(BASE)); g.stroke();
+    g.fillStyle = '#9aa4b0'; g.textAlign = 'left'; g.fillText('空闲基线 25℃', padL + 4, Y(BASE) - 5);
+    if (hi >= HOT) {
+      g.strokeStyle = '#d0453f';
+      g.beginPath(); g.moveTo(padL, Y(HOT)); g.lineTo(w - padR, Y(HOT)); g.stroke();
+      g.fillStyle = '#d0453f'; g.fillText('高温红线 40℃', padL + 4, Y(HOT) - 5);
+    }
+    g.setLineDash([]);
+  }
+
+  g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round';
+  g.beginPath();
+  let started = false;
+  for (let i = 0; i < seg.length; i++) {
+    if (i && seg[i][0] - seg[i - 1][0] > 180) started = false;
+    const x = X(seg[i][0]), y = Y(seg[i][1 === idx ? idx : idx]);
+    if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
+  }
+  g.stroke();
+
+  const last = seg[seg.length - 1];
+  g.fillStyle = color;
+  g.beginPath(); g.arc(X(last[0]), Y(last[idx]), 3.5, 0, 6.284); g.fill();
+
+  g.fillStyle = '#6b7480'; g.textAlign = 'center';
+  const ticks = 5;
+  for (let k = 0; k < ticks; k++) {
+    const t = t0 + (t1 - t0) * k / (ticks - 1);
+    g.fillText(win >= 86400 || !win ? mdhm(t) : hhmm(t), padL + pw * k / (ticks - 1), h - 6);
+  }
+}
+
+function render() {
+  const [t0, t1, i0] = bounds();
+  line(cT, 1, '#2f6fd0', '℃', t0, t1, i0);
+  line(cH, 2, '#d08a2f', '%', t0, t1, i0);
+  const cur = DATA[end];
+  document.getElementById('big').textContent = cur[1] + '℃';
+  const d = cur[1] - BASE;
+  document.getElementById('bigv').textContent =
+    cur[0] === DATA[DATA.length - 1][0] ? '湿度 ' + cur[2] + '%　|　到记录末尾'
+      : '湿度 ' + cur[2] + '%　|　比基线' + (d >= 0 ? ' +' : ' ') + d.toFixed(1) + '℃';
+  document.getElementById('cap').textContent =
+    (win ? '回放中，窗口 ' + Math.round(win / 3600 * 10) / 10 + ' 小时' : '全程视图') +
+    '　当前时间点 ' + mdhm(t1) + '　窗口内 ' + (end - i0 + 1) + ' 条';
+}
+
+function tick() { if (!playing) return; if (end >= DATA.length - 1) end = 0; else end++; render(); }
+
+function setSpeed() {
+  document.getElementById('speed').textContent = win ? (win >= 86400 ? '120× 回放' : '60× 回放') : '180× 回放';
+  clearInterval(timer);
+  timer = setInterval(tick, win >= 86400 || !win ? 55 : 120);
+}
+
+document.querySelectorAll('.bar button[data-w]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.bar button[data-w]').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  win = +b.dataset.w || (DATA[DATA.length - 1][0] - DATA[0][0]);
+  if (+b.dataset.w === 0) win = 0;
+  const full = +b.dataset.w === 0;
+  if (full) { end = DATA.length - 1; playing = false; document.getElementById('pp').textContent = '继续'; }
+  setSpeed(); render();
+  if (full) document.getElementById('speed').textContent = '全程视图';
+});
+document.getElementById('pp').onclick = function () {
+  playing = !playing;
+  this.textContent = playing ? '暂停' : '继续';
+};
+
+end = win ? DATA.length - 1 : DATA.length - 1;
+setSpeed();
+render();
+window.addEventListener('resize', render);
+</script>
+</body>
+</html>

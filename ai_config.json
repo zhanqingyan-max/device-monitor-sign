@@ -1,0 +1,5 @@
+{
+  "base_url": "https://aiping.cn/api/v1",
+  "model": "GLM-4.7-Flash",
+  "key_file": "key.txt"
+}

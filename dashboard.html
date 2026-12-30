@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设备状态监测</title>
+<style>
+  body { margin: 0; padding: 28px 32px; background: #f4f5f7; color: #1c2128;
+         font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #6b7480; font-size: 13px; margin-bottom: 22px; }
+  .cards { display: flex; gap: 14px; margin-bottom: 18px; }
+  .card { background: #fff; border-radius: 10px; padding: 16px 20px; flex: 1;
+          box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card .label { font-size: 12px; color: #6b7480; margin-bottom: 6px; }
+  .card .value { font-size: 30px; font-weight: 600; }
+  .card .value.sm { font-size: 22px; }
+  .card .unit { font-size: 15px; color: #6b7480; margin-left: 3px; }
+  .panel { background: #fff; border-radius: 10px; padding: 18px 20px;
+           box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 18px; }
+  .panel h2 { font-size: 14px; margin: 0 0 12px; color: #1c2128; }
+  canvas { width: 100%; display: block; }
+  #ct { height: 200px; }
+  #ch { height: 150px; }
+  #ai { white-space: pre-wrap; line-height: 1.75; font-size: 14px; min-height: 76px; }
+  .foot { color: #8a929c; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>设备状态监测</h1>
+<div class="sub">传感器位置：笔记本出风口旁 1—2 cm　|　采样间隔 10 秒　|　<span id="range">—</span></div>
+
+<div class="cards">
+  <div class="card"><div class="label">当前温度</div><span class="value" id="tn">—</span><span class="unit">℃</span></div>
+  <div class="card"><div class="label">当前湿度</div><span class="value" id="hn">—</span><span class="unit">%</span></div>
+  <div class="card"><div class="label">相对基线温升</div><span class="value" id="dt">—</span><span class="unit">℃</span></div>
+  <div class="card"><div class="label">温度区间</div><span class="value sm" id="tr">—</span><span class="unit">℃</span></div>
+  <div class="card"><div class="label">已记录</div><span class="value" id="n">—</span><span class="unit">条</span></div>
+</div>
+
+<div class="panel">
+  <h2>温度曲线</h2>
+  <canvas id="ct" height="200"></canvas>
+</div>
+
+<div class="panel">
+  <h2>湿度曲线</h2>
+  <canvas id="ch" height="150"></canvas>
+</div>
+
+<div class="panel">
+  <h2>状态判断</h2>
+  <div id="rule" style="font-size:15px;font-weight:600;margin-bottom:10px"></div>
+  <div id="ai">加载中…</div>
+</div>
+
+<div class="foot" id="foot">—</div>
+</div>
+
+<script>
+function draw(cid, rows, idx, color, unit) {
+  const cv = document.getElementById(cid);
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, w, h);
+  if (rows.length < 2) return;
+
+  const vals = rows.map(r => r[idx]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 4) { const p = Math.ceil((4 - (hi - lo)) / 2); lo -= p; hi += p; }
+  const range = hi - lo;
+  const step = range <= 4 ? 1 : range <= 8 ? 2 : Math.ceil(range / 4);
+  const padL = 40, padR = 12, padT = 10, padB = 24;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  const X = i => padL + (i / (rows.length - 1)) * pw;
+  const Y = v => padT + ph - ((v - lo) / range) * ph;
+
+  g.strokeStyle = '#e3e6ea'; g.lineWidth = 1;
+  g.fillStyle = '#6b7480'; g.font = '11px sans-serif'; g.textAlign = 'right';
+  for (let v = lo; v <= hi + 0.001; v += step) {
+    const y = Y(v);
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+    g.fillText(v + unit, padL - 6, y + 4);
+  }
+
+  const ticks = Math.min(5, rows.length);
+  for (let k = 0; k < ticks; k++) {
+    const i = Math.round(k * (rows.length - 1) / (ticks - 1));
+    g.textAlign = k === 0 ? 'left' : k === ticks - 1 ? 'right' : 'center';
+    g.fillText(rows[i][0].slice(11, 16), X(i), h - 8);
+  }
+
+  g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = 'round';
+  g.beginPath();
+  vals.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v)));
+  g.stroke();
+}
+
+async function loadData() {
+  try {
+    const d = await (await fetch('/api/data')).json();
+    const rows = d.rows, s = d.stats, b = d.base || {};
+    document.getElementById('tn').textContent = s.temp_now;
+    document.getElementById('hn').textContent = s.hum_now;
+    document.getElementById('dt').textContent = (b.d_now > 0 ? '+' : '') + (b.d_now === undefined ? '—' : b.d_now);
+    document.getElementById('tr').textContent = s.temp_min + '–' + s.temp_max;
+    document.getElementById('n').textContent = s.n;
+    document.getElementById('range').textContent = s.start.slice(11, 16) + ' — ' + s.end.slice(11, 16);
+    const v = d.verdict || {};
+    document.getElementById('rule').textContent = '程序判据：' + (v.state || '—') + '（' + (v.why || '') + '）';
+    document.getElementById('foot').textContent = '最后更新 ' + s.end +
+      '　|　空闲基线 ' + (b.base === undefined ? '—' : b.base) + '℃（' + (b.base_at || '—') + ' 前后）　|　本段起点 ' + d.valid_from +
+      '，本段 ' + s.n + ' 条；原始文件累计 ' + d.total + ' 条，一条未删';
+    const show = rows.slice(-540);
+    draw('ct', show, 2, '#2f6fd0', '℃');
+    draw('ch', show, 3, '#d08a2f', '%');
+  } catch (e) {
+    document.getElementById('foot').textContent = '取数失败：' + e;
+  }
+}
+
+async function loadAI() {
+  const el = document.getElementById('ai');
+  try {
+    const d = await (await fetch('/api/ai')).json();
+    el.textContent = d.err ? d.err : d.text;
+  } catch (e) {
+    el.textContent = 'AI 请求失败：' + e;
+  }
+}
+
+loadData(); loadAI();
+setInterval(loadData, 10000);
+setInterval(loadAI, 60000);
+</script>
+</body>
+</html>
