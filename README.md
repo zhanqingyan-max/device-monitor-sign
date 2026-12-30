@@ -85,7 +85,7 @@ DHT11 丝印从左到右 GND / DATA / VCC：
 
 ```
 esptool --chip esp32s3 --port COM3 erase_flash
-esptool --chip esp32s3 --port COM3 write_flash 0x0 ESP32_GENERIC_S3-v1.29.0.bin
+esptool --chip esp32s3 --port COM3 write_flash 0x0 <下载的固件>.bin
 ```
 
 ### 3 板子端 main.py
